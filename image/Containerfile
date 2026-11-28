@@ -9,7 +9,7 @@ RUN /src/packaging/build-rpm-in-container.sh /src /tmp/rpms
 
 RUN set -eux; \
     dnf install -y /tmp/rpms/better-bazzite-1.0.0-*.rpm; \
-    dnf remove -y rpm-build gcc golang cmake extra-cmake-modules \
+    dnf remove -y rpm-build gcc cargo cmake extra-cmake-modules \
         qt6-qtbase-devel qt6-qtdeclarative-devel \
         kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel; \
     dnf clean all; \

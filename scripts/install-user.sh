@@ -12,10 +12,9 @@ UNIT_DIR="$HOME/.config/systemd/user"
 CONFIG_DIR="$HOME/.config/better-bazzite"
 SUDOERS_FILE="/etc/sudoers.d/better-bazzite"
 
-for cmd in python3 gcc sudo systemctl visudo; do
+for cmd in gcc sudo systemctl visudo; do
     command -v "$cmd" >/dev/null || { echo "缺少命令: $cmd" >&2; exit 1; }
 done
-# Python 只用于 AppImage 右键菜单工具；守护进程已是 Go 二进制
 
 echo "编译 renice-wrapper ..."
 mkdir -p "$LIBEXEC" "$BIN" "$UNIT_DIR" "$CONFIG_DIR"
@@ -35,21 +34,17 @@ if ! visudo -cf "$SUDOERS_FILE" >/dev/null; then
     exit 1
 fi
 
-echo "编译 Go 守护进程 ..."
-if command -v go >/dev/null; then
-    (cd "$ROOT/go" && go build -mod=vendor -o "$LIBEXEC/better-bazzite" .)
+echo "编译 Rust 守护进程 ..."
+BUILD_TMP="$(mktemp -d)"
+if command -v cargo >/dev/null; then
+    (cd "$ROOT/rust" && cargo build --release --offline --target-dir "$BUILD_TMP/target")
 else
-    BUILD_TMP="$(mktemp -d)"
-    podman run --rm -v "$ROOT:/src:ro,z" -v "$BUILD_TMP:/work:z" \
-        registry.fedoraproject.org/fedora:43 bash -c '
-        set -e
-        dnf install -y golang >/dev/null
-        cp -a /src/go /work/go
-        cd /work/go && go build -mod=vendor -o /work/better-bazzite .
-    '
-    install -m 0755 "$BUILD_TMP/better-bazzite" "$LIBEXEC/better-bazzite"
-    rm -rf "$BUILD_TMP"
+    podman run --rm -v "$ROOT/rust:/src:ro,z" -v "$BUILD_TMP:/work:z" \
+        docker.io/library/rust:alpine sh -c \
+        'cd /src && cargo build --release --offline --target-dir /work/target'
 fi
+install -m 0755 "$BUILD_TMP/target/release/better-bazzite" "$LIBEXEC/better-bazzite"
+rm -rf "$BUILD_TMP"
 cat > "$BIN/better-bazzite" <<EOF
 #!/bin/sh
 exec $LIBEXEC/better-bazzite "\$@"
@@ -60,19 +55,6 @@ chmod 0755 "$BIN/better-bazzite"
     install -m 0644 "$ROOT/config/better-bazzite.conf.example" "$CONFIG_DIR/config.ini"
 sed "s|/usr/bin/better-bazzite|$BIN/better-bazzite|" \
     "$ROOT/systemd/better-bazzite.service" > "$UNIT_DIR/better-bazzite.service"
-
-echo "安装 Dolphin AppImage 右键菜单 ..."
-install -m 0755 "$ROOT/dolphin/appimage_favorites.py" \
-    "$LIBEXEC/appimage_favorites.py"
-sed "s|/usr/bin/python3 /usr/libexec/better-bazzite/appimage_favorites.py|/usr/bin/python3 $LIBEXEC/appimage_favorites.py|" \
-    "$ROOT/dolphin/better-bazzite-appimage" > "$BIN/better-bazzite-appimage"
-chmod 0755 "$BIN/better-bazzite-appimage"
-mkdir -p "$HOME/.local/share/kio/servicemenus"
-sed -e "s|TryExec=better-bazzite-appimage|TryExec=$BIN/better-bazzite-appimage|" \
-    -e "s|Exec=better-bazzite-appimage |Exec=$BIN/better-bazzite-appimage |g" \
-    "$ROOT/dolphin/better-bazzite-appimage.desktop" \
-    > "$HOME/.local/share/kio/servicemenus/better-bazzite-appimage.desktop"
-chmod 0755 "$HOME/.local/share/kio/servicemenus/better-bazzite-appimage.desktop"
 
 systemctl --user daemon-reload
 systemctl --user enable --now better-bazzite.service

@@ -5,7 +5,7 @@
 
 Name:           better-bazzite
 Version:        1.0.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Give the focused window highest practical CPU priority on Bazzite
 License:        MIT
 URL:            https://github.com/yourname/better-bazzite
@@ -14,7 +14,7 @@ Source0:        %{name}-%{version}.tar.gz
 %global bb_userunitdir %{_prefix}/lib/systemd/user
 
 BuildRequires:  gcc
-BuildRequires:  golang
+BuildRequires:  cargo
 BuildRequires:  cmake
 BuildRequires:  extra-cmake-modules
 BuildRequires:  qt6-qtbase-devel
@@ -23,7 +23,6 @@ BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kconfig-devel
 BuildRequires:  kf6-kcmutils-devel
 
-Requires:       python3
 Requires:       sudo
 Requires:       systemd
 Requires:       kf6-kcmutils
@@ -37,8 +36,8 @@ nice value of -10 so it gets CPU first. The previous window is restored when
 focus moves away.
 
 Privilege escalation is limited to a tiny setuid-free C wrapper listed in
-/etc/sudoers.d/better-bazzite; the Go daemon itself runs entirely as the
-ordinary desktop user. The Dolphin AppImage service menu uses Python.
+/etc/sudoers.d/better-bazzite; the Rust daemon itself runs entirely as the
+ordinary desktop user.
 
 %prep
 %setup -q
@@ -46,8 +45,8 @@ ordinary desktop user. The Dolphin AppImage service menu uses Python.
 %build
 gcc -O2 -Wall -Wextra -o renice-wrapper helper/renice_wrapper.c
 
-# Go 守护进程：依赖已 vendor 进仓库，离线可构建
-(cd go && go build -mod=vendor -o better-bazzite .)
+# Rust 守护进程：crate 依赖已 vendor，离线可构建
+(cd rust && cargo build --release --offline --target-dir /tmp/better-bazzite-target)
 
 cmake -S kcm -B kcm-build \
     -DCMAKE_BUILD_TYPE=Release \
@@ -59,10 +58,7 @@ cmake --build kcm-build -j%{_smp_build_ncpus}
 DESTDIR=%{buildroot} cmake --install kcm-build
 
 install -D -p -m0755 renice-wrapper %{buildroot}%{_libexecdir}/%{name}/renice-wrapper
-install -D -p -m0755 go/better-bazzite %{buildroot}%{_libexecdir}/%{name}/better-bazzite
-install -D -p -m0755 dolphin/appimage_favorites.py %{buildroot}%{_libexecdir}/%{name}/appimage_favorites.py
-install -D -p -m0755 dolphin/better-bazzite-appimage %{buildroot}%{_bindir}/better-bazzite-appimage
-install -D -p -m0644 dolphin/better-bazzite-appimage.desktop %{buildroot}%{_datadir}/kio/servicemenus/better-bazzite-appimage.desktop
+install -D -p -m0755 /tmp/better-bazzite-target/release/better-bazzite %{buildroot}%{_libexecdir}/%{name}/better-bazzite
 
 mkdir -p %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/better-bazzite <<EOF
@@ -85,9 +81,6 @@ ln -s ../better-bazzite.service \
 %{_bindir}/better-bazzite
 %{_libexecdir}/%{name}/renice-wrapper
 %{_libexecdir}/%{name}/better-bazzite
-%{_libexecdir}/%{name}/appimage_favorites.py
-%{_bindir}/better-bazzite-appimage
-%{_datadir}/kio/servicemenus/better-bazzite-appimage.desktop
 %{bb_userunitdir}/better-bazzite.service
 %{bb_userunitdir}/graphical-session.target.wants/better-bazzite.service
 %config(noreplace) %{_sysconfdir}/sudoers.d/better-bazzite
@@ -96,6 +89,9 @@ ln -s ../better-bazzite.service \
 %{_datadir}/applications/kcm_betterbazzite.desktop
 
 %changelog
+* Sun Nov 29 2026 better-bazzite <better-bazzite@localhost> - 1.0.0-8
+- Rewrite the focus daemon in Rust with vendored zbus; remove AppImage favorites menu
+
 * Sat Nov 28 2026 better-bazzite <better-bazzite@localhost> - 1.0.0-7
 - Fix nice at -10 and poll interval at 1s; remove both user controls
 - Reject nice values below -10 in the privileged wrapper

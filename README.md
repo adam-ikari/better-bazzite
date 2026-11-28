@@ -2,7 +2,7 @@
 
 一个独立的小项目：**当前获得焦点的窗口进程被提升到固定 nice `-10`，焦点切走时自动还原**。适用于 Bazzite / Fedora KDE Plasma 桌面。
 
-前台优先级守护进程用 **Go** 实现（`go/`，D-Bus 依赖已 vendor）；KDE 设置页是 C++/QML；AppImage 右键菜单工具仍是 Python。
+前台优先级守护进程用 **Rust** 实现（`rust/`，D-Bus 依赖 `zbus` 已 vendor）；KDE 设置页是 C++/QML。
 
 > 为什么是 `-10` 而不是 `-20`：`-20` 会过度抢占系统其他任务（含桌面外壳），`SCHED_FIFO/RR` 实时策略更危险。对交互延迟来说 `-10` 已经足够，且不会饿死系统。
 
@@ -51,7 +51,7 @@ FEDORA_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/fedora ./image/build.sh rpm
 
 会把守护进程装到 `~/.local/bin`，包装器装到 `~/.local/libexec`，并写入指向该路径的 sudoers 规则（需要 sudo）。卸载用 `./scripts/uninstall-user.sh`。
 
-依赖：守护进程是 **Go 编写的静态二进制**（D-Bus 库 `godbus/v5` 已 vendor 进 `go/vendor/`，构建时离线可用），运行时只需要 `sudo`、`systemd`；Python 只用于 AppImage 右键菜单工具。X11 回退还需要 `xdotool`。构建 RPM 需要 `golang`（RPM 会自动带上运行时依赖）。
+依赖：守护进程是 **Rust 二进制**（`zbus` 等 crate 已 vendor 进 `rust/vendor/`，可离线构建），运行时只需要 `sudo`、`systemd`；X11 回退还需要 `xdotool`。构建 RPM 需要 `cargo`（RPM 会自动带上运行时依赖）。
 
 ## 图形设置页面
 
@@ -63,30 +63,6 @@ FEDORA_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/fedora ./image/build.sh rpm
 优先级固定为安全的 `nice -10`，焦点检查间隔固定为 `1.0 秒`；两项都不允许用户修改。
 
 点击「应用」后守护进程会**自动重载配置**，不需要手动重启服务；手动编辑配置文件同样会被检测到。
-
-## AppImage 右键菜单（Dolphin）
-
-在 Dolphin 里右键 `.AppImage` 文件（可多选），会出现 **AppImage 收藏** 子菜单：
-
-- **固定到收藏与任务栏**
-- **从收藏与任务栏移除**
-
-「固定」会做三件事：
-
-1. 在 `~/.local/share/applications/` 生成一个唯一的 `.desktop`（记录 AppImage 路径，必要时自动加可执行位）；
-2. 把 `applications:<desktop-id>` 写入 KDE 启动器收藏（`~/.config/kactivitymanagerd-statsrc` 的 `ordering=`）；
-3. 把同一 ID 写入任务栏固定列表（`~/.config/plasma-org.kde.plasma.desktop-appletsrc` 里 icontasks/taskmanager 的 `launchers=`）。
-
-「移除」则删除 `.desktop` 并从上述两个列表中清除。脚本只做定点文本编辑，不重写用户的 KDE 配置文件；只处理带 AppImage magic（`AI\x01`/`AI\x02`）的文件。
-
-> 如果固定后没有立即显示，重启 `plasmashell` 即可（KConfig 文件监听在某些版本上不会立刻刷新）。
-
-命令行也可直接用：
-
-```bash
-better-bazzite-appimage add /path/to/Foo.AppImage
-better-bazzite-appimage remove /path/to/Foo.AppImage
-```
 
 ## 配置（命令行）
 

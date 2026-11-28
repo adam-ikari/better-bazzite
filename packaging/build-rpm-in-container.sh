@@ -34,7 +34,7 @@ dnf "${DNF_OPTS[@]}" clean all || true
 DEPS=(
     rpm-build
     gcc
-    golang
+    cargo
     cmake
     extra-cmake-modules
     qt6-qtbase-devel
