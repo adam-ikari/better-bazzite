@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Bazzite image layer with better-bazzite baked in.
+ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite-dx:stable
+FROM ${BASE_IMAGE}
+
+COPY . /src
+
+RUN /src/packaging/build-rpm-in-container.sh /src /tmp/rpms
+
+RUN set -eux; \
+    dnf install -y /tmp/rpms/better-bazzite-1.0.0-*.rpm; \
+    dnf remove -y rpm-build gcc golang cmake extra-cmake-modules \
+        qt6-qtbase-devel qt6-qtdeclarative-devel \
+        kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel; \
+    dnf clean all; \
+    rm -rf /src /tmp/rpms /tmp/better-bazzite-1.0.0 /tmp/rpmbuild
+
+LABEL org.opencontainers.image.title="Bazzite with better-bazzite focused-window priority"

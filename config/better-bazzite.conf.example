@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+# 复制到 ~/.config/better-bazzite/config.ini 后按需修改。
+# 守护进程会自动检测文件变化并重载，无需重启服务。
+# 也可以直接在「系统设置 → 系统 → 前台程序优先级」里调整。
+
+[general]
+# 总开关
+enabled = true
+
+# 优先级固定为 nice -10，不允许调整到更危险的 -20。
+
+# 焦点检查间隔固定为 1.0 秒，不允许修改。
+
+# 永不提速的进程名（/proc/<pid>/comm，逗号分隔）。
+ignore = better-bazzite,sudo

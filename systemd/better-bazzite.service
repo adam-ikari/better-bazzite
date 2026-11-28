@@ -1,0 +1,13 @@
+[Unit]
+Description=Boost CPU priority of the focused window (better-bazzite)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/better-bazzite --daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,5 @@
+output/
+*.rpm
+__pycache__/
+*.pyc
+renice-wrapper
