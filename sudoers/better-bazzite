@@ -1,4 +1,0 @@
-# SPDX-License-Identifier: MIT
-# better-bazzite: 允许 wheel 组用户无密码执行经过严格参数校验的 renice 包装器。
-# 包装器只接受 "<pid> <nice>"，不解释 shell、不接受选项。
-%wheel ALL=(root) NOPASSWD: /usr/libexec/better-bazzite/renice-wrapper
